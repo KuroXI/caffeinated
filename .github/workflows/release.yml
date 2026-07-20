@@ -17,24 +17,34 @@ jobs:
       - name: Build app
         run: bash build.sh
 
-      - name: Package as zip
+      - name: Package (dmg + zip)
         run: |
           cd build
+          # Drag-to-install DMG
+          mkdir -p dmg
+          cp -R Caffeinated.app dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Caffeinated" -srcfolder dmg -ov -format UDZO Caffeinated.dmg
+          # Plain zip alternative
           ditto -c -k --keepParent Caffeinated.app Caffeinated.zip
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: build/Caffeinated.zip
+          files: |
+            build/Caffeinated.dmg
+            build/Caffeinated.zip
           generate_release_notes: true
           body: |
-            ## Caffeinated — download & run
+            ## Caffeinated — download & install
 
-            1. Download **Caffeinated.zip** below and unzip it.
-            2. Move **Caffeinated.app** to your Applications folder.
-            3. First launch: right-click the app → **Open** → **Open**.
-               (The app is ad-hoc signed, not notarized, so macOS asks once.)
-               If it still refuses, run:
-               `xattr -dr com.apple.quarantine /Applications/Caffeinated.app`
+            **Recommended:** download **Caffeinated.dmg**, open it, and drag
+            **Caffeinated** onto the **Applications** folder shortcut inside.
+            (Prefer a plain archive? **Caffeinated.zip** has the app on its own.)
+
+            First launch: right-click the app → **Open** → **Open**.
+            (The app is ad-hoc signed, not notarized, so macOS asks once.)
+            If it still refuses, run:
+            `xattr -dr com.apple.quarantine /Applications/Caffeinated.app`
 
             A coffee-cup icon appears in the menu bar. Tap the cup to keep your Mac awake.
