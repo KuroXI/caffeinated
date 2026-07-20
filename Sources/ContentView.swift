@@ -2,9 +2,11 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject private var manager: CaffeineManager
+    @EnvironmentObject private var updates: UpdateChecker
 
     @AppStorage("selectedPreset") private var selectedID = 0
     @AppStorage("keepDisplayAwake") private var keepDisplayAwake = true
+    @AppStorage("allowLidClosed") private var allowLidClosed = false
     @State private var showHelp = false
 
     private let amber = Color(red: 0.90, green: 0.60, blue: 0.25)
@@ -18,8 +20,11 @@ struct ContentView: View {
             cup
             status
             durations
-            displayLine
-            quit
+            VStack(spacing: 10) {
+                displayLine
+                lidLine
+            }
+            footer
         }
         .padding(.top, 22)
         .padding(.bottom, 14)
@@ -105,40 +110,73 @@ struct ContentView: View {
         }
     }
 
+    // Lid-closed mode overrides this (display always sleeps on lid close), so
+    // grey it out while that switch is on.
     private var displayLine: some View {
+        switchRow(
+            "Keep display on",
+            isOn: Binding(
+                get: { keepDisplayAwake },
+                set: { keepDisplayAwake = $0; if manager.isActive { restart() } }
+            ),
+            enabled: manager.isActive && !allowLidClosed
+        )
+    }
+
+    private var lidLine: some View {
+        switchRow(
+            "Keep awake with lid closed",
+            isOn: Binding(
+                get: { allowLidClosed },
+                set: { allowLidClosed = $0; if manager.isActive { restart() } }
+            ),
+            enabled: manager.isActive
+        )
+    }
+
+    private func switchRow(_ label: String, isOn: Binding<Bool>, enabled: Bool) -> some View {
         HStack(spacing: 10) {
-            Text("Keep display on")
+            Text(label)
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
             Spacer()
-            Toggle("", isOn: Binding(
-                get: { keepDisplayAwake },
-                set: { keepDisplayAwake = $0; if manager.isActive { restart() } }
-            ))
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .tint(amber)
-            .controlSize(.mini)
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(amber)
+                .controlSize(.mini)
         }
         .frame(maxWidth: .infinity)
-        .disabled(!manager.isActive)
-        .opacity(manager.isActive ? 1 : 0.4)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
     }
 
-    private var quit: some View {
-        Button("Quit") { NSApplication.shared.terminate(nil) }
-            .buttonStyle(.plain)
-            .font(.system(size: 11))
-            .foregroundStyle(.tertiary)
+    private var footer: some View {
+        VStack(spacing: 8) {
+            if let v = updates.latestVersion {
+                Button { NSWorkspace.shared.open(updates.releasesPage) } label: {
+                    Label("Update \(v) available", systemImage: "arrow.down.circle")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(amber)
+                }
+                .buttonStyle(.plain)
+            }
+            Button("Quit") { NSApplication.shared.terminate(nil) }
+                .buttonStyle(.plain)
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+        }
     }
 
     private func toggle() {
-        manager.isActive
-            ? manager.deactivate()
-            : manager.activate(duration: selected.seconds, keepDisplayAwake: keepDisplayAwake)
+        manager.isActive ? manager.deactivate() : restart()
     }
 
     private func restart() {
-        manager.activate(duration: selected.seconds, keepDisplayAwake: keepDisplayAwake)
+        manager.activate(
+            duration: selected.seconds,
+            keepDisplayAwake: keepDisplayAwake,
+            allowLidClosed: allowLidClosed
+        )
     }
 }

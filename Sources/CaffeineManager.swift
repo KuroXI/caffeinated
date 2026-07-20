@@ -10,12 +10,19 @@ final class CaffeineManager: ObservableObject {
     private var timer: Timer?
     private var endDate: Date?
 
-    func activate(duration: TimeInterval?, keepDisplayAwake: Bool) {
+    func activate(duration: TimeInterval?, keepDisplayAwake: Bool, allowLidClosed: Bool) {
         releaseAssertion()
 
-        let type = keepDisplayAwake
-            ? kIOPMAssertionTypePreventUserIdleDisplaySleep
-            : kIOPMAssertionTypePreventUserIdleSystemSleep
+        // PreventSystemSleep survives a lid close (AC power only; macOS may still
+        // sleep on battery). Otherwise fall back to the idle-sleep assertions.
+        let type: String
+        if allowLidClosed {
+            type = kIOPMAssertionTypePreventSystemSleep
+        } else if keepDisplayAwake {
+            type = kIOPMAssertionTypePreventUserIdleDisplaySleep
+        } else {
+            type = kIOPMAssertionTypePreventUserIdleSystemSleep
+        }
 
         var id: IOPMAssertionID = 0
         let ok = IOPMAssertionCreateWithName(
