@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]        # push a tag like v1.0 to cut a release
+  workflow_dispatch: {}  # or trigger manually from the Actions tab
+
+permissions:
+  contents: write        # needed to create the Release
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build app
+        run: bash build.sh
+
+      - name: Package as zip
+        run: |
+          cd build
+          ditto -c -k --keepParent Caffeinated.app Caffeinated.zip
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/Caffeinated.zip
+          generate_release_notes: true
+          body: |
+            ## Caffeinated — download & run
+
+            1. Download **Caffeinated.zip** below and unzip it.
+            2. Move **Caffeinated.app** to your Applications folder.
+            3. First launch: right-click the app → **Open** → **Open**.
+               (The app is ad-hoc signed, not notarized, so macOS asks once.)
+               If it still refuses, run:
+               `xattr -dr com.apple.quarantine /Applications/Caffeinated.app`
+
+            A coffee-cup icon appears in the menu bar. Tap the cup to keep your Mac awake.
